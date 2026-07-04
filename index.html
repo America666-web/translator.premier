@@ -1,0 +1,1082 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SCREEN TRANSLUTER | Instant Visual Translation</title>
+    <!-- ========== СТИЛИ: неон, киберпанк, глитч-эффекты ========== -->
+    <style>
+        :root {
+            --bg: #06060a;
+            --surface: #0c0c14;
+            --cyan: #00e5ff;
+            --cyan-glow: #00e5ff66;
+            --magenta: #c700ff;
+            --magenta-glow: #c700ff55;
+            --gold: #ffb800;
+            --white: #e8e8f0;
+            --gray: #6b6b80;
+            --border-subtle: #1a1a2e;
+            --font-mono: 'JetBrains Mono', 'Fira Code', 'Courier New', monospace;
+            --font-sans: 'Inter', 'Segoe UI', system-ui, sans-serif;
+            --transition-fast: 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+            --transition-smooth: 0.4s cubic-bezier(0.22, 0.61, 0.36, 1);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--white);
+            font-family: var(--font-sans);
+            overflow-x: hidden;
+            cursor: default;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        /* ---------- CANVAS ФОН: нейросеть из частиц ---------- */
+        #particleCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* ---------- ГЛИТЧ-ЭФФЕКТ ДЛЯ ЗАГОЛОВКОВ ---------- */
+        @keyframes glitch-skew {
+            0%,
+            100% {
+                transform: skew(0deg, 0deg);
+            }
+            2% {
+                transform: skew(-2deg, 0.3deg);
+            }
+            4% {
+                transform: skew(1.5deg, -0.2deg);
+            }
+            6% {
+                transform: skew(0deg, 0deg);
+            }
+            92% {
+                transform: skew(0deg, 0deg);
+            }
+            93% {
+                transform: skew(3deg, -0.4deg);
+            }
+            94% {
+                transform: skew(-1deg, 0.2deg);
+            }
+            95% {
+                transform: skew(0deg, 0deg);
+            }
+        }
+
+        @keyframes glitch-clip-1 {
+            0%,
+            100% {
+                clip-path: inset(0 0 80% 0);
+            }
+            5% {
+                clip-path: inset(30% 0 10% 0);
+            }
+            10% {
+                clip-path: inset(60% 0 5% 0);
+            }
+            15% {
+                clip-path: inset(0 0 80% 0);
+            }
+        }
+
+        @keyframes glitch-clip-2 {
+            0%,
+            100% {
+                clip-path: inset(80% 0 0 0);
+            }
+            5% {
+                clip-path: inset(10% 0 40% 0);
+            }
+            10% {
+                clip-path: inset(5% 0 60% 0);
+            }
+            15% {
+                clip-path: inset(80% 0 0 0);
+            }
+        }
+
+        .glitch-text {
+            position: relative;
+            display: inline-block;
+        }
+        .glitch-text::before,
+        .glitch-text::after {
+            content: attr(data-text);
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0.7;
+        }
+        .glitch-text::before {
+            color: var(--cyan);
+            z-index: -1;
+            animation: glitch-clip-1 3.5s infinite linear alternate-reverse;
+        }
+        .glitch-text::after {
+            color: var(--magenta);
+            z-index: -2;
+            animation: glitch-clip-2 3.5s infinite linear alternate;
+        }
+
+        /* ---------- КОНТЕЙНЕР ---------- */
+        .main-container {
+            position: relative;
+            z-index: 1;
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 0 24px;
+        }
+
+        /* ---------- ХЕДЕР ---------- */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 28px 0;
+            border-bottom: 1px solid var(--border-subtle);
+            position: relative;
+            z-index: 2;
+        }
+        .logo-block {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .logo-symbol {
+            width: 40px;
+            height: 40px;
+            border: 2px solid var(--cyan);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            background: rgba(0, 229, 255, 0.04);
+            box-shadow: 0 0 18px var(--cyan-glow), inset 0 0 8px var(--cyan-glow);
+        }
+        .logo-symbol span {
+            font-family: var(--font-mono);
+            font-weight: 700;
+            font-size: 18px;
+            color: var(--cyan);
+            letter-spacing: -1px;
+        }
+        .logo-text {
+            font-family: var(--font-mono);
+            font-size: 13px;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            color: var(--white);
+            opacity: 0.85;
+        }
+        .logo-text strong {
+            color: var(--cyan);
+            font-weight: 700;
+        }
+        .header-badge {
+            font-family: var(--font-mono);
+            font-size: 11px;
+            letter-spacing: 2px;
+            color: var(--magenta);
+            border: 1px solid var(--magenta);
+            padding: 8px 16px;
+            border-radius: 20px;
+            text-transform: uppercase;
+            animation: pulse-badge 2.2s ease-in-out infinite;
+            box-shadow: 0 0 14px var(--magenta-glow);
+        }
+        @keyframes pulse-badge {
+            0%,
+            100% {
+                box-shadow: 0 0 14px var(--magenta-glow);
+            }
+            50% {
+                box-shadow: 0 0 28px var(--magenta), 0 0 44px var(--magenta-glow);
+            }
+        }
+
+        /* ---------- ГЕРОЙ-СЕКЦИЯ ---------- */
+        .hero {
+            padding: 60px 0 40px;
+            text-align: center;
+            position: relative;
+            z-index: 1;
+        }
+        .hero-eyebrow {
+            font-family: var(--font-mono);
+            font-size: 12px;
+            letter-spacing: 5px;
+            color: var(--gold);
+            text-transform: uppercase;
+            margin-bottom: 20px;
+            opacity: 0.8;
+        }
+        .hero h1 {
+            font-size: clamp(42px, 7vw, 72px);
+            font-weight: 900;
+            line-height: 1.05;
+            letter-spacing: -2px;
+            margin-bottom: 8px;
+            color: #fff;
+        }
+        .hero h1 .accent {
+            color: var(--cyan);
+            text-shadow: 0 0 40px var(--cyan-glow), 0 0 80px var(--cyan-glow);
+        }
+        .hero-speed {
+            font-family: var(--font-mono);
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--magenta);
+            text-shadow: 0 0 30px var(--magenta);
+            margin-bottom: 20px;
+            letter-spacing: 1px;
+        }
+        .hero-subtitle {
+            font-size: 17px;
+            color: var(--gray);
+            max-width: 600px;
+            margin: 0 auto 36px;
+            line-height: 1.6;
+        }
+
+        /* ---------- ДЕМО-ОКНО ---------- */
+        .demo-window {
+            background: var(--surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: 16px;
+            overflow: hidden;
+            max-width: 750px;
+            margin: 0 auto 50px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.03);
+            position: relative;
+        }
+        .demo-titlebar {
+            background: #111118;
+            padding: 12px 16px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            border-bottom: 1px solid var(--border-subtle);
+        }
+        .demo-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+        .demo-dot.red {
+            background: #ff4d5a;
+        }
+        .demo-dot.yellow {
+            background: #ffb800;
+        }
+        .demo-dot.green {
+            background: #00e676;
+        }
+        .demo-titlebar span {
+            font-family: var(--font-mono);
+            font-size: 11px;
+            color: var(--gray);
+            letter-spacing: 1px;
+            margin-left: 8px;
+        }
+        .demo-content {
+            display: flex;
+            min-height: 280px;
+            position: relative;
+        }
+        .demo-image-area {
+            flex: 1;
+            background: #0a0a12;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-right: 1px solid var(--border-subtle);
+            min-height: 280px;
+            overflow: hidden;
+        }
+        .demo-image-area .mock-text {
+            font-family: 'Times New Roman', serif;
+            font-size: 15px;
+            color: #aaa;
+            text-align: center;
+            line-height: 1.8;
+            opacity: 0.7;
+            user-select: none;
+            position: relative;
+            z-index: 1;
+        }
+        .demo-selection-box {
+            position: absolute;
+            border: 2px dashed var(--cyan);
+            background: rgba(0, 229, 255, 0.08);
+            border-radius: 2px;
+            animation: selection-pulse 1.5s ease-in-out infinite;
+            z-index: 2;
+            pointer-events: none;
+        }
+        @keyframes selection-pulse {
+            0%,
+            100% {
+                border-color: var(--cyan);
+                box-shadow: inset 0 0 0px var(--cyan-glow);
+            }
+            50% {
+                border-color: #fff;
+                box-shadow: inset 0 0 20px var(--cyan-glow);
+            }
+        }
+        .demo-result-area {
+            flex: 1;
+            background: #08080f;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 280px;
+            position: relative;
+        }
+        .demo-result-area .translated-text {
+            font-family: var(--font-sans);
+            font-size: 15px;
+            color: #fff;
+            text-align: center;
+            line-height: 1.8;
+            z-index: 1;
+            animation: fadeInUp 0.3s ease-out;
+        }
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .demo-flash {
+            position: absolute;
+            inset: 0;
+            background: var(--cyan);
+            opacity: 0;
+            pointer-events: none;
+            z-index: 3;
+            transition: opacity 0.05s;
+        }
+        .demo-flash.active {
+            opacity: 0.25;
+            transition: opacity 0.02s;
+        }
+        .demo-hotkey-hint {
+            position: absolute;
+            bottom: 12px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-family: var(--font-mono);
+            font-size: 10px;
+            color: var(--gray);
+            letter-spacing: 2px;
+            z-index: 3;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 5px 14px;
+            border-radius: 12px;
+            white-space: nowrap;
+        }
+        .demo-hotkey-hint kbd {
+            background: #1a1a2e;
+            color: var(--cyan);
+            padding: 2px 7px;
+            border-radius: 4px;
+            border: 1px solid var(--border-subtle);
+            font-family: var(--font-mono);
+            font-size: 10px;
+        }
+
+        /* ---------- КНОПКИ ---------- */
+        .btn-primary {
+            display: inline-block;
+            padding: 16px 40px;
+            background: transparent;
+            border: 2px solid var(--cyan);
+            color: var(--cyan);
+            font-family: var(--font-mono);
+            font-size: 14px;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            cursor: pointer;
+            border-radius: 30px;
+            position: relative;
+            overflow: hidden;
+            transition: var(--transition-smooth);
+            text-decoration: none;
+            z-index: 1;
+        }
+        .btn-primary::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: var(--cyan);
+            z-index: -1;
+            transform: translateX(-101%);
+            transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .btn-primary:hover::before {
+            transform: translateX(0);
+        }
+        .btn-primary:hover {
+            color: #000;
+            box-shadow: 0 0 40px var(--cyan-glow), 0 0 70px var(--cyan-glow);
+        }
+
+        /* ---------- ХАРАКТЕРИСТИКИ ---------- */
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 20px;
+            padding: 40px 0 60px;
+            position: relative;
+            z-index: 1;
+        }
+        .feature-card {
+            background: var(--surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: 14px;
+            padding: 28px 22px;
+            text-align: center;
+            transition: var(--transition-smooth);
+            position: relative;
+            overflow: hidden;
+        }
+        .feature-card:hover {
+            border-color: var(--cyan);
+            box-shadow: 0 0 30px rgba(0, 229, 255, 0.1);
+            transform: translateY(-4px);
+        }
+        .feature-card .metric {
+            font-family: var(--font-mono);
+            font-size: 38px;
+            font-weight: 800;
+            color: var(--cyan);
+            text-shadow: 0 0 20px var(--cyan-glow);
+            letter-spacing: -1px;
+        }
+        .feature-card .metric.magenta {
+            color: var(--magenta);
+            text-shadow: 0 0 20px var(--magenta-glow);
+        }
+        .feature-card .metric.gold {
+            color: var(--gold);
+            text-shadow: 0 0 16px rgba(255, 184, 0, 0.4);
+        }
+        .feature-card .label {
+            font-size: 12px;
+            letter-spacing: 2px;
+            color: var(--gray);
+            text-transform: uppercase;
+            margin-top: 6px;
+        }
+
+        /* ---------- СЕКЦИЯ КАК РАБОТАЕТ ---------- */
+        .how-section {
+            padding: 50px 0 60px;
+            position: relative;
+            z-index: 1;
+            border-top: 1px solid var(--border-subtle);
+            border-bottom: 1px solid var(--border-subtle);
+        }
+        .section-title {
+            font-size: 13px;
+            letter-spacing: 4px;
+            text-transform: uppercase;
+            color: var(--gray);
+            margin-bottom: 30px;
+            text-align: center;
+        }
+        .steps-row {
+            display: flex;
+            gap: 16px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        .step {
+            flex: 1;
+            min-width: 170px;
+            max-width: 220px;
+            text-align: center;
+            padding: 20px 14px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.015);
+            border: 1px solid transparent;
+            transition: var(--transition-smooth);
+        }
+        .step:hover {
+            border-color: var(--border-subtle);
+            background: rgba(255, 255, 255, 0.03);
+        }
+        .step-num {
+            font-family: var(--font-mono);
+            font-size: 32px;
+            font-weight: 900;
+            color: var(--magenta);
+            opacity: 0.5;
+        }
+        .step-title {
+            font-weight: 700;
+            font-size: 14px;
+            margin: 6px 0 4px;
+            letter-spacing: 1px;
+        }
+        .step-desc {
+            font-size: 11px;
+            color: var(--gray);
+            letter-spacing: 0.5px;
+            line-height: 1.5;
+        }
+        .step-arrow {
+            display: flex;
+            align-items: center;
+            color: var(--cyan);
+            font-size: 20px;
+            opacity: 0.5;
+            user-select: none;
+        }
+
+        /* ---------- ОБРАТНЫЙ ОТСЧЁТ ---------- */
+        .countdown-section {
+            text-align: center;
+            padding: 50px 0 40px;
+            position: relative;
+            z-index: 1;
+        }
+        .countdown-title {
+            font-family: var(--font-mono);
+            font-size: 11px;
+            letter-spacing: 5px;
+            color: var(--gold);
+            text-transform: uppercase;
+            margin-bottom: 18px;
+        }
+        .countdown-digits {
+            display: flex;
+            gap: 18px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        .countdown-block {
+            background: var(--surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: 10px;
+            padding: 16px 20px;
+            min-width: 75px;
+            text-align: center;
+        }
+        .countdown-block .digit {
+            font-family: var(--font-mono);
+            font-size: 40px;
+            font-weight: 800;
+            color: #fff;
+            letter-spacing: -1px;
+            text-shadow: 0 0 25px rgba(255, 255, 255, 0.2);
+        }
+        .countdown-block .digit-label {
+            font-size: 10px;
+            letter-spacing: 3px;
+            color: var(--gray);
+            text-transform: uppercase;
+        }
+
+        /* ---------- ПОДПИСКА / CTA ---------- */
+        .cta-section {
+            text-align: center;
+            padding: 20px 0 60px;
+            position: relative;
+            z-index: 1;
+        }
+        .email-input-group {
+            display: flex;
+            max-width: 440px;
+            margin: 20px auto 0;
+            gap: 0;
+            border: 1px solid var(--border-subtle);
+            border-radius: 30px;
+            overflow: hidden;
+            background: var(--surface);
+        }
+        .email-input-group input {
+            flex: 1;
+            padding: 14px 20px;
+            background: transparent;
+            border: none;
+            color: #fff;
+            font-family: var(--font-sans);
+            font-size: 14px;
+            outline: none;
+            letter-spacing: 0.5px;
+        }
+        .email-input-group input::placeholder {
+            color: #444;
+            letter-spacing: 1px;
+        }
+        .email-input-group button {
+            padding: 14px 26px;
+            background: var(--cyan);
+            border: none;
+            color: #000;
+            font-family: var(--font-mono);
+            font-weight: 700;
+            font-size: 12px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: var(--transition-smooth);
+        }
+        .email-input-group button:hover {
+            background: #fff;
+        }
+
+        /* ---------- ФУТЕР ---------- */
+        .footer {
+            text-align: center;
+            padding: 30px 0;
+            border-top: 1px solid var(--border-subtle);
+            position: relative;
+            z-index: 1;
+            font-size: 11px;
+            letter-spacing: 2px;
+            color: #333;
+            text-transform: uppercase;
+        }
+
+        /* ---------- ЛАЗЕРНАЯ ЛИНИЯ-РАЗДЕЛИТЕЛЬ ---------- */
+        .laser-divider {
+            width: 100%;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--cyan), var(--magenta), var(--cyan), transparent);
+            opacity: 0.5;
+            position: relative;
+            z-index: 1;
+            animation: laser-shift 4s ease-in-out infinite;
+        }
+        @keyframes laser-shift {
+            0%,
+            100% {
+                opacity: 0.35;
+            }
+            50% {
+                opacity: 0.75;
+            }
+        }
+
+        /* ---------- АДАПТИВНОСТЬ ---------- */
+        @media (max-width: 700px) {
+            .demo-content {
+                flex-direction: column;
+            }
+            .demo-image-area,
+            .demo-result-area {
+                min-height: 180px;
+            }
+            .demo-image-area {
+                border-right: none;
+                border-bottom: 1px solid var(--border-subtle);
+            }
+            .hero h1 {
+                font-size: 34px;
+                letter-spacing: -1px;
+            }
+            .steps-row {
+                flex-direction: column;
+                align-items: center;
+            }
+            .step-arrow {
+                transform: rotate(90deg);
+            }
+            .countdown-digits {
+                gap: 8px;
+            }
+            .countdown-block {
+                min-width: 55px;
+                padding: 10px 12px;
+            }
+            .countdown-block .digit {
+                font-size: 26px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- ===================== ХОЛСТ ДЛЯ ЧАСТИЦ ===================== -->
+    <canvas id="particleCanvas" aria-hidden="true"></canvas>
+
+    <!-- ===================== ОСНОВНОЙ КОНТЕЙНЕР ===================== -->
+    <div class="main-container">
+        <!-- Хедер -->
+        <header class="header">
+            <div class="logo-block">
+                <div class="logo-symbol"><span>S</span><span style="color:#c700ff;position:relative;left:-2px;">T</span>
+                </div>
+                <div class="logo-text"><strong>Screen</strong> Transluter</div>
+            </div>
+            <div class="header-badge">Closed Alpha</div>
+        </header>
+
+        <!-- Герой -->
+        <section class="hero">
+            <p class="hero-eyebrow">Premiere &bull; 07 / 07 / 2027</p>
+            <h1 class="glitch-text" data-text="SCREEN TRANSLUTER">SCREEN TRANSLUTER</h1>
+            <p class="hero-speed">0,057 секунд на перевод</p>
+            <p class="hero-subtitle">
+                Наведитесь на любой текст на экране. Нажмите <kbd
+                    style="background:#1a1a2e;color:var(--cyan);padding:2px 7px;border-radius:4px;border:1px solid var(--border-subtle);font-family:var(--font-mono);font-size:12px;">Alt+W</kbd> —
+                выделите область.
+                Готово. Перевод за мгновение. Без интернета. Без лагов.
+            </p>
+        </section>
+
+        <!-- Демо-окно -->
+        <div class="demo-window" id="demoWindow">
+            <div class="demo-titlebar">
+                <div class="demo-dot red"></div>
+                <div class="demo-dot yellow"></div>
+                <div class="demo-dot green"></div>
+                <span>Screen Transluter v0.9.7 &mdash; Live Demo</span>
+            </div>
+            <div class="demo-content">
+                <div class="demo-image-area" id="demoImageArea">
+                    <p class="mock-text" id="mockSourceText">
+                        The quick brown fox<br>jumps over the lazy dog.<br>Technology changes<br>everything.
+                    </p>
+                    <div class="demo-selection-box" id="demoSelectionBox"
+                    style="top:25%;left:12%;width:62%;height:42%;"></div>
+                    <div class="demo-hotkey-hint">Hold <kbd>Alt</kbd> + <kbd>W</kbd> &rarr; select region</div>
+                </div>
+                <div class="demo-result-area" id="demoResultArea">
+                    <p class="translated-text" id="demoTranslatedText">
+                        Быстрая коричневая лиса<br>прыгает через ленивую собаку.<br>Технологии меняют всё.
+                    </p>
+                </div>
+                <div class="demo-flash" id="demoFlash"></div>
+            </div>
+        </div>
+
+        <!-- Характеристики -->
+        <div class="features-grid">
+            <div class="feature-card">
+                <div class="metric">0,057<span style="font-size:18px;">с</span></div>
+                <div class="label">Скорость обработки</div>
+            </div>
+            <div class="feature-card">
+                <div class="metric magenta">94</div>
+                <div class="label">Языка поддержано</div>
+            </div>
+            <div class="feature-card">
+                <div class="metric gold">100%</div>
+                <div class="label">Оффлайн-режим</div>
+            </div>
+            <div class="feature-card">
+                <div class="metric">4K</div>
+                <div class="label">Разрешение захвата</div>
+            </div>
+        </div>
+
+        <div class="laser-divider"></div>
+
+        <!-- Как работает -->
+        <section class="how-section">
+            <p class="section-title">Как это устроено</p>
+            <div class="steps-row">
+                <div class="step">
+                    <div class="step-num">01</div>
+                    <div class="step-title">Захват пикселей</div>
+                    <div class="step-desc">Квантовый снимок выделенной области экрана за 4 мс.</div>
+                </div>
+                <div class="step-arrow">&rarr;</div>
+                <div class="step">
+                    <div class="step-num">02</div>
+                    <div class="step-title">Phantom OCR</div>
+                    <div class="step-desc">Нейросетевой движок распознаёт текст любой сложности.</div>
+                </div>
+                <div class="step-arrow">&rarr;</div>
+                <div class="step">
+                    <div class="step-num">03</div>
+                    <div class="step-title">LightTranslate</div>
+                    <div class="step-desc">Запатентованный алгоритм перевода на лету.</div>
+                </div>
+                <div class="step-arrow">&rarr;</div>
+                <div class="step">
+                    <div class="step-num">04</div>
+                    <div class="step-title">Рендер поверх</div>
+                    <div class="step-desc">Перевод отображается оверлеем прямо на экране.</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Обратный отсчёт -->
+        <section class="countdown-section">
+            <p class="countdown-title">До премьеры осталось</p>
+            <div class="countdown-digits" id="countdownContainer">
+                <div class="countdown-block"><span class="digit" id="cd-days">--</span><span class="digit-label">Дней</span></div>
+                <div class="countdown-block"><span class="digit" id="cd-hours">--</span><span class="digit-label">Часов</span></div>
+                <div class="countdown-block"><span class="digit" id="cd-mins">--</span><span class="digit-label">Минут</span></div>
+                <div class="countdown-block"><span class="digit" id="cd-secs">--</span><span class="digit-label">Секунд</span></div>
+            </div>
+        </section>
+
+        <!-- CTA подписка -->
+        <section class="cta-section">
+            <p style="font-size:15px;letter-spacing:1px;color:var(--white);">Узнайте первым о запуске. Закрытый список.</p>
+            <div class="email-input-group">
+                <input type="email" placeholder="your@email.com" id="emailInput" />
+                <button id="subscribeBtn">Записаться</button>
+            </div>
+            <p style="font-size:10px;color:#333;margin-top:10px;letter-spacing:2px;">Никакого спама. Только анонс премьеры.</p>
+        </section>
+
+        <!-- Футер -->
+        <footer class="footer">
+            &copy; 2027 Screen Transluter. All rights reserved. Made with obsession.
+        </footer>
+    </div>
+
+    <!-- ===================== СКРИПТЫ ===================== -->
+    <script>
+        (function() {
+            // =====================================================
+            // 1. CANVAS — НЕЙРОСЕТЬ ИЗ ЧАСТИЦ (ФОН)
+            // =====================================================
+            const canvas = document.getElementById('particleCanvas');
+            const ctx = canvas.getContext('2d');
+            let width, height;
+            const particles = [];
+            const PARTICLE_COUNT = 90;
+            const CONNECTION_DIST = 130;
+
+            function resizeCanvas() {
+                width = window.innerWidth;
+                height = window.innerHeight;
+                canvas.width = width;
+                canvas.height = height;
+            }
+            resizeCanvas();
+            window.addEventListener('resize', () => {
+                resizeCanvas();
+                // Корректируем позиции частиц при ресайзе
+                particles.forEach(p => {
+                    p.x = Math.min(p.x, width);
+                    p.y = Math.min(p.y, height);
+                });
+            });
+
+            class Particle {
+                constructor() { this.reset(true); }
+                reset(initial = false) {
+                    this.x = initial ? Math.random() * width : (Math.random() < 0.5 ? -20 : width + 20);
+                    this.y = initial ? Math.random() * height : Math.random() * height;
+                    this.vx = (Math.random() - 0.5) * 0.7;
+                    this.vy = (Math.random() - 0.5) * 0.5;
+                    this.radius = Math.random() * 2.2 + 0.8;
+                    this.alpha = Math.random() * 0.6 + 0.2;
+                }
+                update() {
+                    this.x += this.vx;
+                    this.y += this.vy;
+                    if (this.x < -30 || this.x > width + 30 || this.y < -30 || this.y > height + 30) {
+                        this.reset();
+                    }
+                }
+                draw(ctx) {
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(0,229,255,${this.alpha})`;
+                    ctx.fill();
+                    // Свечение
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, this.radius * 2.5, 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(0,229,255,${this.alpha * 0.15})`;
+                    ctx.fill();
+                }
+            }
+
+            for (let i = 0; i < PARTICLE_COUNT; i++) {
+                particles.push(new Particle());
+            }
+
+            function animateParticles() {
+                ctx.clearRect(0, 0, width, height);
+                // Рисуем соединения
+                for (let i = 0; i < particles.length; i++) {
+                    for (let j = i + 1; j < particles.length; j++) {
+                        const dx = particles[i].x - particles[j].x;
+                        const dy = particles[i].y - particles[j].y;
+                        const dist = Math.sqrt(dx * dx + dy * dy);
+                        if (dist < CONNECTION_DIST) {
+                            const opacity = (1 - dist / CONNECTION_DIST) * 0.22;
+                            ctx.beginPath();
+                            ctx.moveTo(particles[i].x, particles[i].y);
+                            ctx.lineTo(particles[j].x, particles[j].y);
+                            ctx.strokeStyle = `rgba(199,0,255,${opacity})`;
+                            ctx.lineWidth = 0.6;
+                            ctx.stroke();
+                        }
+                    }
+                }
+                // Обновляем и рисуем частицы
+                particles.forEach(p => {
+                    p.update();
+                    p.draw(ctx);
+                });
+                requestAnimationFrame(animateParticles);
+            }
+            animateParticles();
+
+            // =====================================================
+            // 2. ДЕМО-СИМУЛЯЦИЯ ПЕРЕВОДА В ОКНЕ
+            // =====================================================
+            const demoFlash = document.getElementById('demoFlash');
+            const demoTranslatedText = document.getElementById('demoTranslatedText');
+            const translations = [
+                'Быстрая коричневая лиса<br>прыгает через ленивую собаку.<br>Технологии меняют всё.',
+                'La rapide renarde brune<br>saute par-dessus le chien paresseux.<br>La technologie change tout.',
+                'Der schnelle braune Fuchs<br>springt über den faulen Hund.<br>Technologie verändert alles.',
+                'Быстрая коричневая лиса<br>прыгает через ленивую собаку.<br>Технологии меняют всё.',
+            ];
+            let translationIndex = 0;
+
+            function triggerDemoTranslation() {
+                demoFlash.classList.add('active');
+                setTimeout(() => demoFlash.classList.remove('active'), 60);
+                // Меняем текст
+                translationIndex = (translationIndex + 1) % translations.length;
+                demoTranslatedText.innerHTML = translations[translationIndex];
+                // Анимируем появление
+                demoTranslatedText.style.animation = 'none';
+                void demoTranslatedText.offsetWidth;
+                demoTranslatedText.style.animation = 'fadeInUp 0.3s ease-out';
+            }
+            // Авто-демонстрация каждые 4 секунды
+            setInterval(triggerDemoTranslation, 4000);
+            // Также по клику на демо-окно
+            document.getElementById('demoWindow').addEventListener('click', (e) => {
+                if (e.target.tagName === 'INPUT' || e.target.tagName === 'BUTTON') return;
+                triggerDemoTranslation();
+            });
+
+            // =====================================================
+            // 3. ОБРАТНЫЙ ОТСЧЁТ ДО 07.07.2027
+            // =====================================================
+            const targetDate = new Date('2027-07-07T00:00:00');
+            const daysEl = document.getElementById('cd-days');
+            const hoursEl = document.getElementById('cd-hours');
+            const minsEl = document.getElementById('cd-mins');
+            const secsEl = document.getElementById('cd-secs');
+
+            function updateCountdown() {
+                const now = new Date();
+                const diff = targetDate - now;
+                if (diff <= 0) {
+                    daysEl.textContent = '00';
+                    hoursEl.textContent = '00';
+                    minsEl.textContent = '00';
+                    secsEl.textContent = '00';
+                    return;
+                }
+                const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+                const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+                const mins = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+                const secs = Math.floor((diff % (1000 * 60)) / 1000);
+                daysEl.textContent = String(days).padStart(2, '0');
+                hoursEl.textContent = String(hours).padStart(2, '0');
+                minsEl.textContent = String(mins).padStart(2, '0');
+                secsEl.textContent = String(secs).padStart(2, '0');
+            }
+            updateCountdown();
+            setInterval(updateCountdown, 1000);
+
+            // =====================================================
+            // 4. ПОДПИСКА (заглушка с визуальным фидбеком)
+            // =====================================================
+            const subscribeBtn = document.getElementById('subscribeBtn');
+            const emailInput = document.getElementById('emailInput');
+            subscribeBtn.addEventListener('click', () => {
+                const email = emailInput.value.trim();
+                if (email && email.includes('@') && email.includes('.')) {
+                    const originalText = subscribeBtn.textContent;
+                    subscribeBtn.textContent = '...OK';
+                    subscribeBtn.style.background = '#00e676';
+                    subscribeBtn.style.color = '#000';
+                    emailInput.value = '';
+                    setTimeout(() => {
+                        subscribeBtn.textContent = originalText;
+                        subscribeBtn.style.background = 'var(--cyan)';
+                        subscribeBtn.style.color = '#000';
+                    }, 2000);
+                } else {
+                    emailInput.style.border = '1px solid #ff4d5a';
+                    emailInput.style.borderRadius = '30px';
+                    setTimeout(() => {
+                        emailInput.style.border = 'none';
+                    }, 1500);
+                }
+            });
+            emailInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') subscribeBtn.click();
+            });
+
+            // =====================================================
+            // 5. ПАРАЛЛАКС-ЭФФЕКТ ДЛЯ ДЕМО-ОКНА ПРИ ДВИЖЕНИИ МЫШИ
+            // =====================================================
+            const demoWindow = document.getElementById('demoWindow');
+            document.addEventListener('mousemove', (e) => {
+                const x = (e.clientX / window.innerWidth - 0.5) * 12;
+                const y = (e.clientY / window.innerHeight - 0.5) * 8;
+                demoWindow.style.transform = `perspective(800px) rotateY(${x * 0.3}deg) rotateX(${-y * 0.3}deg)`;
+                demoWindow.style.transition = 'transform 0.4s ease-out';
+            });
+
+            // =====================================================
+            // 6. ГЛОБАЛЬНЫЙ ОБРАБОТЧИК ALT+W (демо-режим в браузере)
+            // =====================================================
+            document.addEventListener('keydown', (e) => {
+                if (e.altKey && e.key === 'w') {
+                    e.preventDefault();
+                    triggerDemoTranslation();
+                    // Визуальный фидбек — на мгновение подсвечиваем демо-окно
+                    demoWindow.style.boxShadow =
+                        '0 20px 60px rgba(0,0,0,0.6), 0 0 60px var(--cyan-glow), 0 0 0 2px var(--cyan)';
+                    setTimeout(() => {
+                        demoWindow.style.boxShadow =
+                            '0 20px 60px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.03)';
+                    }, 200);
+                }
+            });
+
+            console.log(
+                '%c SCREEN TRANSLUTER %c v0.9.7 ',
+                'background:#0a0a0a;color:#00e5ff;font-size:20px;padding:8px 12px;border:2px solid #00e5ff;font-family:monospace;',
+                'background:#c700ff;color:#fff;font-size:12px;padding:8px;font-family:monospace;'
+            );
+            console.log('%c Premiere: 07.07.2027 | Speed: 0.057s | Hotkey: Alt+W',
+                'color:#ffb800;font-family:monospace;');
+        })();
+    </script>
+</body>
+</html>
